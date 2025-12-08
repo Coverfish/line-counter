@@ -1,9 +1,13 @@
 #!/usr/bin/env python3
+import argparse
 from pathlib import Path
 from datetime import datetime
 import sqlite3
 import tkinter as tk
 from tkinter import ttk
+
+# add this:
+import matplotlib.pyplot as plt
 
 
 DB_NAME = "line_history.db"
@@ -597,10 +601,55 @@ def build_gui(snapshots):
     update_graph()
     root.mainloop()
 
+def save_graph_image(snapshots, out_path: Path):
+    """
+    Save a simple horizontal bar chart of the latest snapshot as a PNG.
+    """
+    if not snapshots:
+        print("No snapshots available, not creating image.")
+        return
+
+    snap = snapshots[-1]  # latest snapshot
+    files = snap["files"]
+    if not files:
+        print("Latest snapshot has no file data, not creating image.")
+        return
+
+    labels = [name for (name, _total, _ne) in files]
+    totals = [total for (_name, total, _ne) in files]
+
+    # Figure height scales with number of files
+    height = max(3, 0.4 * len(labels))
+    fig, ax = plt.subplots(figsize=(10, height))
+
+    ax.barh(labels, totals)
+    ax.invert_yaxis()
+    ax.set_xlabel("Total lines")
+    ax.set_title(f"Lines per file – {snap['timestamp']}")
+
+    fig.tight_layout()
+    out_path = Path(out_path)
+    fig.savefig(out_path)
+    plt.close(fig)
+
+    print(f"Saved line-count chart to {out_path}")
 
 # ------------------ main ------------------ #
 
 def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument(
+        "--no-gui",
+        action="store_true",
+        help="Update snapshots only (no GUI).",
+    )
+    parser.add_argument(
+        "--save-graph",
+        metavar="PNG_PATH",
+        help="Create/update snapshot and save a graph image to this PNG, then exit.",
+    )
+    args = parser.parse_args()
+
     script_path = Path(__file__).resolve()
     folder = script_path.parent
     db_path = folder / DB_NAME
@@ -628,9 +677,17 @@ def main():
         save_snapshot(db_path, file_stats)
         snapshots = load_snapshots(db_path, script_name)
 
+    # --- headless modes for Git hook ---
+    if args.save_graph:
+        save_graph_image(snapshots, Path(args.save_graph))
+        return
+
+    if args.no_gui:
+        # Just update DB and exit
+        return
+
     # GUI starten (mit alten oder neuen Snapshots)
     build_gui(snapshots)
-
 
 if __name__ == "__main__":
     main()
