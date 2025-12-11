@@ -197,5 +197,5 @@ def populate_snapshots_text(text: tk.Text, snapshots):
             f"{'Non-empty':>12}  "
             f"{'Code %':>7}"
         )
-        text.insert("end", header + "\n", "header")defd
+        text.insert("end", header + "\n", "header")
  
